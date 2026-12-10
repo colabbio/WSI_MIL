@@ -2,11 +2,42 @@ import torch.nn as nn
 import torch.optim as optim
 import torch.nn.functional as F
 
+from models.mammoth import MammothProjection
+
+
+def _build_projection(
+    input_dim: int,
+    hidden_dim1: int,
+    projection_type: str = "linear",
+    mammoth_kwargs: dict | None = None,
+) -> nn.Module:
+    if projection_type == "linear":
+        return nn.Linear(input_dim, hidden_dim1)
+    if projection_type == "mammoth":
+        kwargs = mammoth_kwargs or {}
+        return MammothProjection(input_dim=input_dim, output_dim=hidden_dim1, **kwargs)
+    raise ValueError(
+        f"Unsupported projection_type '{projection_type}'. Expected 'linear' or 'mammoth'."
+    )
+
+
 # Regular Attention Model
 class AttentionModel(nn.Module):
-    def __init__(self, input_dim=4096, hidden_dim1=512, hidden_dim2=256, dropout_rate=0.25, classes=1):
+    def __init__(
+        self,
+        input_dim=4096,
+        hidden_dim1=512,
+        hidden_dim2=256,
+        dropout_rate=0.25,
+        classes=1,
+        projection_type="linear",
+        mammoth_kwargs=None,
+    ):
         super(AttentionModel, self).__init__()
-        self.fc_linear = nn.Linear(input_dim, hidden_dim1)
+        self.projection_type = projection_type
+        self.fc_linear = _build_projection(
+            input_dim, hidden_dim1, projection_type=projection_type, mammoth_kwargs=mammoth_kwargs
+        )
         self.relu_activation = nn.ReLU()
         self.attention = nn.Linear(hidden_dim1, hidden_dim2)
         self.attention_c = nn.Linear(hidden_dim2, classes)
@@ -25,9 +56,21 @@ class AttentionModel(nn.Module):
 
 # Gated Attention Model
 class GatedAttentionModel(nn.Module):
-    def __init__(self, input_dim=4096, hidden_dim1=512, hidden_dim2=256, dropout_rate=0.25, classes=1):
+    def __init__(
+        self,
+        input_dim=4096,
+        hidden_dim1=512,
+        hidden_dim2=256,
+        dropout_rate=0.25,
+        classes=1,
+        projection_type="linear",
+        mammoth_kwargs=None,
+    ):
         super(GatedAttentionModel, self).__init__()
-        self.fc_linear = nn.Linear(input_dim, hidden_dim1)
+        self.projection_type = projection_type
+        self.fc_linear = _build_projection(
+            input_dim, hidden_dim1, projection_type=projection_type, mammoth_kwargs=mammoth_kwargs
+        )
         self.relu_activation = nn.ReLU()
         self.attention = nn.Linear(hidden_dim1, hidden_dim2)
         self.sigmoid = nn.Sigmoid()

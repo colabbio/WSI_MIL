@@ -11,6 +11,7 @@ Architectures:
 """
 
 from models.AttentionModel import AttentionModel, GatedAttentionModel
+from models.mammoth import MammothProjection
 from models.MultiTaskMIL import MultiTaskMIL, MultiTaskLoss
 from models.CoxMIL import CoxMIL, CoxLoss, cox_negative_partial_log_likelihood
 from models.TransMIL import TransMIL
@@ -24,6 +25,7 @@ except ImportError:
 __all__ = [
     "AttentionModel",
     "GatedAttentionModel",
+    "MammothProjection",
     "MultiTaskMIL",
     "MultiTaskLoss",
     "CoxMIL",
