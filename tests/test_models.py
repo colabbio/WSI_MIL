@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from models import (
     AttentionModel,
     GatedAttentionModel,
+    MammothProjection,
     MultiTaskMIL,
     MultiTaskLoss,
     CoxMIL,
@@ -164,10 +165,52 @@ def test_protomil():
     assert torch.isfinite(model.prototypes.grad).all()
 
 
+def test_mammoth_projection_and_attention_models():
+    """Verify MammothProjection, AttentionModel/GatedAttentionModel, gradients, and PAC bounds."""
+    proj = MammothProjection(input_dim=1024, output_dim=512, num_heads=4, num_experts=8, rank=16)
+    x = torch.randn(64, 1024)
+    projected = proj(x)
+    assert projected.shape == (64, 512)
+    assert torch.isfinite(projected).all()
+
+    for model_cls in (AttentionModel, GatedAttentionModel):
+        net = model_cls(
+            input_dim=1024,
+            hidden_dim1=512,
+            hidden_dim2=256,
+            classes=1,
+            projection_type="mammoth",
+            mammoth_kwargs={"num_heads": 4, "num_experts": 8, "rank": 16},
+        )
+        A, h = net(x)
+        assert A.shape == (64, 1)
+        assert h.shape == (64, 512)
+
+        # Simulate slide classifier + instance logits for PAC [-1, 1] compatibility
+        classifier = torch.nn.Linear(512, 2)
+        alpha = torch.softmax(A, dim=0)  # (64, 1)
+        instance_logits = classifier(h)  # (64, 2)
+        certainty = torch.tanh(instance_logits[:, 1:2] - instance_logits[:, 0:1])
+        pac_scores = (alpha / alpha.max().clamp_min(1e-8)) * certainty
+        assert pac_scores.shape == (64, 1)
+        assert (pac_scores >= -1.0).all() and (pac_scores <= 1.0).all()
+
+        loss = pac_scores.pow(2).mean()
+        loss.backward()
+        for param in net.parameters():
+            if param.requires_grad:
+                assert param.grad is not None
+                assert torch.isfinite(param.grad).all()
+
+    with pytest.raises(ValueError, match="Unsupported projection_type"):
+        GatedAttentionModel(input_dim=1024, hidden_dim1=512, projection_type="invalid")
+
+
 if __name__ == "__main__":
     test_gated_attention_base()
     test_multitask_mil_forward_and_backward()
     test_cox_mil()
     test_transmil()
     test_protomil()
+    test_mammoth_projection_and_attention_models()
     print("All MIL model tests passed successfully!")

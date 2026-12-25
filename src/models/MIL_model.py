@@ -16,13 +16,22 @@ warnings.filterwarnings("ignore")
 from models.AttentionModel import GatedAttentionModel
 # instance_loss=cross_entropy_with_probs,
 class MIL_SB(nn.Module):
-    def __init__(self, instance_loss = cross_entropy_with_probs,  k=20, classes=2,  input_dim=2048, hidden_dim1=512, hidden_dim2=256, dropout_rate=0.25, k_selection = "shuffle"):
+    def __init__(self, instance_loss = cross_entropy_with_probs,  k=20, classes=2,  input_dim=2048, hidden_dim1=512, hidden_dim2=256, dropout_rate=0.25, k_selection = "shuffle", projection_type="linear", mammoth_kwargs=None):
         super().__init__()
         self.instance_loss = cross_entropy_with_probs
         self.k = k
         self.k_selection = k_selection
         self.n_classes = classes
-        self.attention_net = GatedAttentionModel(input_dim=input_dim, hidden_dim1=hidden_dim1, hidden_dim2=hidden_dim2, dropout_rate=dropout_rate, classes=1)
+        self.projection_type = projection_type
+        self.attention_net = GatedAttentionModel(
+            input_dim=input_dim,
+            hidden_dim1=hidden_dim1,
+            hidden_dim2=hidden_dim2,
+            dropout_rate=dropout_rate,
+            classes=1,
+            projection_type=projection_type,
+            mammoth_kwargs=mammoth_kwargs,
+        )
         self.classifiers = nn.Linear(hidden_dim1, classes)
         self.instance_classifiers = nn.ModuleList([nn.Linear(hidden_dim1, 2) for _ in range(classes)])
         # self.alpha = nn.Parameter(torch.tensor(0.5))
